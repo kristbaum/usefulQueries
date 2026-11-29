@@ -20,7 +20,7 @@ function valueSpot(overrides = {}) {
     itemId: "Q42",
     itemLabel: "Douglas Adams",
     wikiName: "Wikidata",
-    queryServiceUrl: "https://query.wikidata.org/",
+    queryServiceUrl: "https://query-next.wikidata.org/",
     guideUrl: "https://example.org/TEMPLATE_GUIDE.md",
     ...overrides,
   };
@@ -100,6 +100,8 @@ test("carries the query rules the build enforces", () => {
   assert.match(prompt, /\[AUTO_LANGUAGE\],mul,en/);
   assert.match(prompt, /LIMIT/);
   assert.match(prompt, /two unconnected patterns in one OPTIONAL/);
+  assert.match(prompt, /Only select \?xLabel .* when a triple pattern binds \?x/);
+  assert.match(prompt, /No Blazegraph extensions/);
   assert.match(prompt, /never write one from memory/);
 });
 

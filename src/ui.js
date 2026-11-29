@@ -98,7 +98,6 @@ function createQueryPopup(
     title,
     queryServiceHref: SETTINGS.queryServiceUrl + querystring,
     embedHref: SETTINGS.queryEmbedUrl + querystring,
-    qleverHref: getQLeverUrl(querystring),
     placement: (scope === "value") ? "bottom" : "bottom-start",
     ref: ref || null,
   });
@@ -122,7 +121,6 @@ const UsefulQueriesPopover = {
         label: "Open in query service",
         actionType: "progressive",
       },
-      defaultAction: this.button.qleverHref ? { label: "Open in QLever" } : null,
     };
   },
   mounted: function () {
@@ -131,11 +129,6 @@ const UsefulQueriesPopover = {
   methods: {
     openQueryService: function () {
       window.open(this.button.queryServiceHref, "_blank", "noopener,noreferrer");
-    },
-    openQLever: function () {
-      if (this.button.qleverHref) {
-        window.open(this.button.qleverHref, "_blank", "noopener,noreferrer");
-      }
     },
   },
   template: `
@@ -161,11 +154,9 @@ const UsefulQueriesPopover = {
         :use-close-button="true"
         :use-bottom-sheet="true"
         :primary-action="primaryAction"
-        :default-action="defaultAction"
         class="usefulqueries-popover"
         style="z-index: 999;"
         @primary="openQueryService"
-        @default="openQLever"
       >
         <iframe
           v-if="open"

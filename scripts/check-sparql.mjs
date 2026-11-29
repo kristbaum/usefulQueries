@@ -1,10 +1,11 @@
 // Build-time SPARQL portability checks for templates/queries/*.json.
 //
 // The schema checks in validate-templates.mjs catch templates that never show
-// up. These catch templates that show up and then time out: every query here is
-// also offered as a QLever link, and the two engines plan SPARQL very
-// differently. The rules encoded below are the ones written up in TEMPLATE_GUIDE.md
-// under "Writing the SPARQL".
+// up. These catch templates that show up and then time out: Wikidata's query
+// service (WDQS v2) runs QLever, which plans SPARQL very differently from the
+// Blazegraph engine most templates were first written for, and other Wikibases
+// still run Blazegraph. The rules encoded below are the ones written up in
+// TEMPLATE_GUIDE.md under "Writing the SPARQL".
 //
 // These are deliberately syntactic. They are not a SPARQL parser and cannot
 // judge selectivity — they pin the mistakes that have actually shipped. One is
@@ -141,8 +142,19 @@ function checkLabelServiceLast(lines) {
   // query that labels by hand, is not a label service call.
   const svc = lines.findIndex((l) => /SERVICE\s+wikibase:label/i.test(stripComment(l)));
   if (svc === -1) return [];
+  // Skip the service's own body, which may span several lines when it names
+  // its label variables explicitly.
+  let depth = 0;
+  let end = svc;
+  for (; end < lines.length; end++) {
+    for (const c of stripComment(lines[end])) {
+      if (c === "{") depth++;
+      else if (c === "}") depth--;
+    }
+    if (depth <= 0) break;
+  }
   const offenders = [];
-  for (let i = svc + 1; i < lines.length; i++) {
+  for (let i = end + 1; i < lines.length; i++) {
     const line = stripComment(lines[i]).trim();
     if (!line || TAIL_RE.test(line)) continue;
     offenders.push(`line ${i + 1}: ${line}`);
@@ -150,7 +162,7 @@ function checkLabelServiceLast(lines) {
   return offenders.length
     ? [
         "SERVICE wikibase:label must be the last pattern in the WHERE clause " +
-          `(the QLever converter places its rdfs:label blocks from what it sees before it); ` +
+          `(WDQS v2 places its rdfs:label lookups from what it sees before it); ` +
           `found ${offenders.length} pattern(s) after it, first is ${offenders[0]}`,
       ]
     : [];
@@ -158,7 +170,7 @@ function checkLabelServiceLast(lines) {
 
 /**
  * Rule: an OPTIONAL body must not contain patterns that share no variable —
- * QLever materialises the cross product of the two relations.
+ * QLever (WDQS v2) materialises the cross product of the two relations.
  * @param {string} query
  * @returns {string[]}
  */
@@ -222,6 +234,75 @@ function checkLabelLanguages(query) {
 }
 
 /**
+ * Find every `<keyword> … { … }` / `<keyword> ( … )` block, matching the
+ * bracket that follows the keyword. Returns [start, end) ranges.
+ * @param {string} query
+ * @param {RegExp} re - Global regex ending at the opening bracket
+ * @returns {[number, number][]}
+ */
+function bracketRanges(query, re) {
+  const ranges = [];
+  let m;
+  while ((m = re.exec(query)) !== null) {
+    const open = query[m.index + m[0].length - 1];
+    const close = open === "(" ? ")" : "}";
+    let depth = 1;
+    let i = m.index + m[0].length;
+    for (; i < query.length && depth > 0; i++) {
+      if (query[i] === open) depth++;
+      else if (query[i] === close) depth--;
+    }
+    ranges.push([m.index, i]);
+  }
+  return ranges;
+}
+
+function cutRanges(text, ranges) {
+  let out = text;
+  for (const [a, b] of [...ranges].sort((x, y) => y[0] - x[0])) {
+    out = out.slice(0, a) + " " + out.slice(b);
+  }
+  return out;
+}
+
+/**
+ * Rule: every `?xLabel` / `?xDescription` / `?xAltLabel` the query projects
+ * needs its `?x` bound by a triple pattern. WDQS v2 turns a label lookup for
+ * a variable that is never bound — selected by mistake, or computed by a BIND
+ * that can come out unbound — into a join against every labelled entity, and
+ * the query times out (Blazegraph silently returned nothing).
+ * @param {string} query - Comment-stripped query
+ * @returns {string[]}
+ */
+function checkLabelTargetsBound(query) {
+  if (!/SERVICE\s+wikibase:label/i.test(query)) return [];
+  const select = /\bSELECT\b/i.exec(query);
+  if (!select) return [];
+  const brace = query.indexOf("{", select.index);
+  if (brace === -1) return [];
+  // Variables introduced as `(… AS ?x)` are computed, not looked up.
+  const head = query.slice(select.index, brace).replace(/\bAS\s+\?[A-Za-z_][A-Za-z0-9_]*/gi, " ");
+  const body = cutRanges(query.slice(brace), [
+    ...bracketRanges(query.slice(brace), /\bBIND\s*\(/gi),
+    ...bracketRanges(query.slice(brace), /\bSERVICE\s+wikibase:label\s*\{/gi),
+  ]);
+  // A `…Label` the query assigns itself (`BIND("Birth" AS ?edgeLabel)`) is
+  // not looked up either.
+  const assigned = new Set([...query.matchAll(/\bAS\s+(\?[A-Za-z_][A-Za-z0-9_]*)/gi)].map((m) => m[1]));
+  const errors = [];
+  for (const v of variablesIn(head)) {
+    const m = /^\?([A-Za-z_][A-Za-z0-9_]*?)(AltLabel|Label|Description)$/.exec(v);
+    if (!m || !m[1] || assigned.has(v)) continue;
+    if (new RegExp(`\\?${m[1]}(?![A-Za-z0-9_])`).test(body)) continue;
+    errors.push(
+      `${v} is selected, but ?${m[1]} is not bound by any triple pattern — WDQS v2 then ` +
+        `looks up labels for every entity and times out; label a variable the WHERE clause binds`,
+    );
+  }
+  return errors;
+}
+
+/**
  * Run every SPARQL portability check over one query template's lines.
  * @param {string[]} lines - The `template` array of a query template
  * @returns {string[]} Human-readable problems; empty means clean.
@@ -233,5 +314,6 @@ export function checkSparql(lines) {
     ...checkOptionalsConnected(query),
     ...checkNoDuplicateOptionals(query),
     ...checkLabelLanguages(query),
+    ...checkLabelTargetsBound(query),
   ];
 }

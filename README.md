@@ -41,7 +41,7 @@ Steps:
 ### Writing a template
 
 The full reference, including fields, placeholders, where a button should hang, and how
-to write SPARQL that runs (hopefully) on both WDQS and QLever, is
+to write SPARQL that runs on Wikidata's query service (WDQS v2, built on QLever), is
 [TEMPLATE_GUIDE.md](TEMPLATE_GUIDE.md). It is written as a self-contained documentation, so everything for writing your own queries templates should be in there.
 
 In short, each button is one JSON file with a `scope`:

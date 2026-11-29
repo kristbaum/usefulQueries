@@ -11,11 +11,9 @@ After saving, reload any Wikidata item page -> A small icon buttons will appear 
 
 The source code is available [https://github.com/kristbaum/usefulQueries/ on GitHub].
 
-== QLever integration ==
+== Query service ==
 
-On Wikidata, the popup also offers a link to run the same query on [https://qlever.cs.uni-freiburg.de/wikidata/ QLever]. QLever is an alternative SPARQL engine that is often significantly faster than the standard Wikidata Query Service, which is useful for large result sets.
-
-The script hands the Query Service URL to [https://to-qlever.toolforge.org/ To QLever], a Toolforge tool that parses the query, converts the Blazegraph-specific parts (the <code>SERVICE wikibase:label</code> block, named subqueries, query hints, missing prefixes) and redirects to QLever with the converted query. The same tool works on any WDQS link, so it is also handy outside this script.
+The buttons run their queries on [https://query-next.wikidata.org/ WDQS v2], the new Wikidata Query Service built on the QLever engine (see [[Wikidata:SPARQL query service/WDQS backend update]]). It is much faster than the old <code>query.wikidata.org</code>, so the separate "Open in QLever" link the popup used to offer is gone: ''Open in query service'' now opens QLever directly. Queries you write for your own buttons should follow standard SPARQL 1.1. Blazegraph extensions such as <code>wikibase:around</code>, <code>wikibase:mwapi</code> or query hints don't work there (see [[Wikidata:SPARQL query service/WDQS backend update/Migrate|the migration guide]]).
 
 == Your own buttons ==
 
@@ -79,7 +77,7 @@ A statement is a triple: the item is the '''subject''', the property the '''pred
 ## The editor replaces this item's ID with <code><nowiki>{itemId}</nowiki></code> and the value's ID with <code><nowiki>{valueId}</nowiki></code>, so the button works on every item. A message lists what was replaced.
 #: You can also type the query directly. The chips above the field insert the placeholders that are available at this spot.
 #: Or let an AI chatbot write it: open ''Let an AI chatbot write the query'', describe what the button should show and choose ''Copy prompt''. The prompt explains usefulQueries, where the button sits and which placeholders it can use, with their values on this item. Paste it into a chatbot, ideally one that can look things up on Wikidata, and copy the query it returns. It starts with <code>#title:</code> and <code>#emoji:</code> lines: paste it into the box at the top (or the query field) and the editor moves them into the title and emoji fields, so one copy fills in the whole button. Then test it.
-# '''Test it.''' ''Test on this item'' runs the query and shows the number of rows, the time it took and the first five rows. A button should return results on the item you made it on. Yellow warnings mean the query will probably be slow or fail on [[#QLever integration|QLever]]; it still works on the Query Service.
+# '''Test it.''' ''Test on this item'' runs the query and shows the number of rows, the time it took and the first five rows. A button should return results on the item you made it on. Yellow warnings mean the query will probably be slow or time out on the [[#Query service|query service]], or show IDs instead of labels.
 # '''Label it.''' Pick an emoji for the button, any emoji you like: copy one from the [[:en:List of emojis|list of emojis]] if it isn't among the suggestions. Then write a title, which becomes the tooltip and the popup heading. The title can use placeholders too, e.g. ''People born in <nowiki>{valueLabel}</nowiki>''; the line below the field shows how it reads on this item.
 # '''Add button.''' The button is saved to your config page and appears right away, without reloading.
 
@@ -117,7 +115,7 @@ You can also add query templates to the project itself by following the [https:/
 
 == Run on another Wikibase ==
 
-The script can run on any MediaWiki/Wikibase installation. Setups for other Wikibases are called '''profiles''': a folder with its own endpoint settings and query templates, built into its own copy of the script. The repository ships one for the [https://github.com/kristbaum/usefulQueries/tree/main/ReSaNode ReSaNode] Wikibase Cloud instance. Note that on non-Wikidata wikis, links to Scholia and Entitree are disabled because those services only index Wikidata items, and QLever integration is not available.
+The script can run on any MediaWiki/Wikibase installation. Setups for other Wikibases are called '''profiles''': a folder with its own endpoint settings and query templates, built into its own copy of the script. The repository ships one for the [https://github.com/kristbaum/usefulQueries/tree/main/ReSaNode ReSaNode] Wikibase Cloud instance. Note that on non-Wikidata wikis, links to Scholia and Entitree are disabled because those services only index Wikidata items.
 
 See the [https://github.com/kristbaum/usefulQueries#run-on-another-wikibase technical documentation] for details.
 

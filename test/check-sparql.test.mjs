@@ -192,3 +192,80 @@ test("every shipped query template satisfies the portability rules", async () =>
   }
   assert.deepEqual(problems, []);
 });
+
+test("a multi-line label service block still counts as last", () => {
+  accepts([
+    "SELECT ?x ?xLabel WHERE {",
+    "  ?x wdt:P31 wd:Q5.",
+    "  SERVICE wikibase:label {",
+    '    bd:serviceParam wikibase:language "mul,en".',
+    "    ?x rdfs:label ?xLabel.",
+    "  }",
+    "}",
+    "LIMIT 10",
+  ]);
+  rejects(
+    [
+      "SELECT ?x ?xLabel WHERE {",
+      "  SERVICE wikibase:label {",
+      '    bd:serviceParam wikibase:language "mul,en".',
+      "  }",
+      "  ?x wdt:P31 wd:Q5.",
+      "}",
+    ],
+    "must be the last pattern",
+  );
+});
+
+test("labelled variables must be bound by a triple pattern", () => {
+  const svc = '  SERVICE wikibase:label { bd:serviceParam wikibase:language "[AUTO_LANGUAGE],mul,en". }';
+  // The shipped artworks template: ?creator was never bound, and WDQS v2
+  // labelled every entity instead.
+  rejects(
+    ["SELECT ?item ?creator ?creatorLabel ?image WHERE {", "  ?item wdt:P170 wd:Q1.", svc, "}"],
+    "?creatorLabel is selected, but ?creator is not bound",
+  );
+  // A BIND result that can be unbound has the same effect (old seatingOrder).
+  rejects(
+    [
+      "SELECT ?participant ?participantLabel WHERE {",
+      "  wd:Q1 wdt:P710 ?value.",
+      '  BIND(IF(STRSTARTS(STR(?value), "http://www.wikidata.org/entity/"), ?value, ?unnamed) AS ?participant)',
+      svc,
+      "}",
+    ],
+    "?participant is not bound",
+  );
+  // Explicit label triples do not count as binding the labelled variable.
+  rejects(
+    [
+      "SELECT ?x ?xLabel WHERE {",
+      "  wd:Q1 wdt:P31 ?y.",
+      '  SERVICE wikibase:label { bd:serviceParam wikibase:language "mul,en". ?x rdfs:label ?xLabel. }',
+      "}",
+    ],
+    "?x is not bound",
+  );
+  accepts(["SELECT ?item ?itemLabel ?itemDescription WHERE {", "  ?item wdt:P170 wd:Q1.", svc, "}"]);
+  // Labels used inside SELECT expressions, computed columns named …Label.
+  accepts([
+    "SELECT (IF(BOUND(?v), ?vLabel, ?u) AS ?participantLabel) (COALESCE(?aLabel, ?bLabel) AS ?roleLabel) WHERE {",
+    "  wd:Q1 wdt:P710 ?v.",
+    "  OPTIONAL { wd:Q1 wdt:P1 ?a. }",
+    "  OPTIONAL { wd:Q1 wdt:P2 ?b. }",
+    '  SERVICE wikibase:label { bd:serviceParam wikibase:language "mul,en". ?v rdfs:label ?vLabel. }',
+    "}",
+  ]);
+  // No label service: nothing to look up.
+  accepts(["SELECT ?xLabel WHERE { wd:Q1 rdfs:label ?xLabel. }"]);
+});
+
+test("a …Label variable the query assigns itself is not a label lookup", () => {
+  accepts([
+    "SELECT ?item ?edgeLabel WHERE {",
+    "  ?item wdt:P170 wd:Q1.",
+    '  BIND("Artwork" AS ?edgeLabel)',
+    '  SERVICE wikibase:label { bd:serviceParam wikibase:language "mul,en". }',
+    "}",
+  ]);
+});

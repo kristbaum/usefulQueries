@@ -26,7 +26,8 @@ Writing a new button means writing one such file; no JavaScript is involved.
    property actually carries the relation, in which direction, and how well it
    is populated. A query over a property almost nobody uses is not useful.
 5. **Write the SPARQL** following [the query rules](#writing-the-sparql).
-6. **Run it** on the Wikidata Query Service with the placeholders filled in by
+6. **Run it** on the Wikidata Query Service
+   (<https://query-next.wikidata.org/>) with the placeholders filled in by
    hand exactly as the script would fill them (see
    [Placeholders](#placeholders)). Pick an `example` item where it returns
    something, and make sure it finishes well inside the 60 s limit.
@@ -274,12 +275,15 @@ property-path alternation `(wdt:P54|wdt:P102|…)` is materialised first. Fetchi
 | `VALUES ?prop` + variable predicate | 0.5 s |
 | six-way property path | 2.0–2.7 s, once a 90 s timeout |
 
+(These timings were measured on the old Blazegraph service; the current
+QLever-based one answers all four in about a second, but the ranking holds.)
+
 So the placeholder is mainly about precision and a smaller template — the
 `UNION` form is no slower. What *does* decide whether the query finishes is how
 many members reach the `OPTIONAL`s and the label service, which is why
 `memberList` caps them in a subselect first. Same query, P463 → Royal Society,
 measured back to back: 11 s at `LIMIT 200`, 14 s at 300, 40 s at 500, against a
-60 s WDQS ceiling.
+60 s WDQS ceiling (Blazegraph, again).
 Note that WDQS timings swing by an order of magnitude with server load, and a
 timed-out response is cached and replayed instantly — vary the query (a comment
 is enough) when re-measuring.
@@ -300,11 +304,15 @@ template.
 
 ## Writing the SPARQL
 
-Every query is run on the Wikidata Query Service (WDQS, Blazegraph) and is
-also offered as a link to QLever. Both speak SPARQL 1.1 but plan it very
-differently, so a query can be instant on one and time out on the other.
+Every query runs on the Wikidata Query Service, WDQS v2
+(`query-next.wikidata.org`), which is built on the QLever engine. Most
+existing Wikidata queries, and other Wikibase installations, were written for
+Blazegraph, the engine behind the old `query.wikidata.org`. Both speak SPARQL
+1.1 but plan it very differently, so a query can be instant on one and time out
+on the other. Write for WDQS v2, and keep to plain SPARQL 1.1 so a query still
+runs on a Blazegraph Wikibase.
 
-The first four rules are enforced by the build and fail it (the button editor
+The first five rules are enforced by the build and fail it (the button editor
 shows them as warnings); the rest need a human and a stopwatch.
 
 **Never put two unconnected patterns in one `OPTIONAL`.** If the patterns in an
@@ -312,7 +320,7 @@ shows them as warnings); the rest need a human and a stopwatch.
 pattern:
 
 ```sparql
-    # times out on QLever - cross product of two 6M-row relations
+    # times out on WDQS v2 - cross product of two 6M-row relations
     OPTIONAL { ?node wdt:P18 ?nodeImage. ?childNode wdt:P18 ?childImage. }
 
     # fine on both
@@ -321,8 +329,8 @@ pattern:
 ```
 
 Blazegraph evaluates the block per row of the left side, so the joint form costs
-it nothing. QLever evaluates the body as its own subtree first and materialises
-the product. The two forms are not equivalent — the joint one is all-or-nothing
+it nothing. QLever (WDQS v2) evaluates the body as its own subtree first and
+materialises the product. The two forms are not equivalent — the joint one is all-or-nothing
 — so pick the split form deliberately, and only when binding either variable on
 its own is acceptable. It usually is.
 
@@ -332,14 +340,57 @@ covers every arm, halves the pattern count, and removes the temptation to bolt a
 joint `OPTIONAL` on the end to fill the gaps. (The build rejects the same
 `OPTIONAL` body appearing twice.)
 
-**Keep `SERVICE wikibase:label` as the last pattern of the WHERE clause.** The
-QLever converter rewrites it into `OPTIONAL { ?x rdfs:label ?xLabel. FILTER(LANG(...)) }`
-blocks and places them well only when it can see what binds each variable.
+**Keep `SERVICE wikibase:label` as the last pattern of the WHERE clause.**
+WDQS v2 rewrites it into `OPTIONAL { ?x rdfs:label ?xLabel. FILTER(LANG(...)) }`
+lookups and places them well only when it can see what binds each variable.
+
+**Only label variables a triple pattern binds.** For every `?xLabel`,
+`?xDescription` or `?xAltLabel` you select, `?x` must be bound by a triple
+pattern in the WHERE clause. If `?x` is never bound (selected by mistake), or
+only comes from a `BIND` that can leave it unbound, WDQS v2 looks up labels for
+*every* entity and the query times out; Blazegraph silently returned nothing.
+To post-process a label, compute it in the `SELECT` clause from a label of a
+triple-bound variable, and name that label explicitly in the service, because
+the automatic mode only labels projected variables:
+
+```sparql
+SELECT (IF(STRSTARTS(STR(?value), "http://www.wikidata.org/entity/"), ?valueLabel, ?unnamed) AS ?participantLabel)
+WHERE {
+  wd:{itemId} wdt:P710 ?value.
+  SERVICE wikibase:label {
+    bd:serviceParam wikibase:language "[AUTO_LANGUAGE],mul,en".
+    ?value rdfs:label ?valueLabel.
+  }
+}
+```
+
+A `…Label` column you assign yourself (`BIND("Birth" AS ?edgeLabel)`) is fine.
 
 **Ask the label service for `mul`.** Wikidata stores many names only once, as
 a language-independent `mul` label — Q42's "Douglas Adams" is one. A language
 list without it shows those items as bare IDs. Put it right after the user's
 language, as Wikidata's own fallback does: `"[AUTO_LANGUAGE],mul,en"`.
+
+**Don't use Blazegraph extensions.** WDQS v2 rejects or ignores them:
+
+- `SERVICE wikibase:around` / `wikibase:box` → compute the distance with
+  standard GeoSPARQL and filter on it. `geof:distance` with two arguments
+  returns kilometres:
+
+  ```sparql
+  ?place wdt:P625 ?coordinates.
+  BIND(geof:distance(?coordinates, "Point({valueLongitude} {valueLatitude})"^^geo:wktLiteral) AS ?distanceKm)
+  FILTER(?distanceKm <= 15)
+  ```
+
+  Put this in a subquery when the outer query adds labels, so the label
+  service only sees the places inside the radius.
+- `SERVICE wikibase:mwapi` → not available. Use a link template to a tool
+  instead.
+- Query hints (`hint:Query …`, `hint:Prior …`) are ignored. Use a subquery
+  to force part of the query to run first.
+- Named subqueries (`WITH { … } AS %name` / `INCLUDE %name`) and GAS
+  (`gas:service`) → rewrite with plain subqueries or property paths.
 
 Also:
 
@@ -350,8 +401,7 @@ Also:
   The cost is driven by how many rows reach the `OPTIONAL`s and the label
   service.
 - **Constrain the subject before an unbounded `?s ?p ?o` scan.** An entity with
-  many statements can push such a query past the WDQS 60 s limit even when
-  QLever answers in milliseconds.
+  many statements can push such a query past the 60 s limit.
 - **Avoid property-path alternation** `(wdt:P1|wdt:P2)` on large relations —
   use `UNION` or `{propertyId}` instead (see above).
 - **Test the `example` value, not just the template.** A template that is
@@ -399,8 +449,10 @@ is the job of the checklist below.
       and not `{valueId}` (which is empty for them).
 - [ ] The query ran on WDQS with the placeholders filled in for `example`, and
       returned rows in well under 60 s.
-- [ ] There is a `LIMIT`; the label service is the last pattern; no joint
-      `OPTIONAL`s over unconnected patterns.
+- [ ] There is a `LIMIT`; the label service is the last pattern; every
+      labelled variable is bound by a triple pattern; no joint `OPTIONAL`s
+      over unconnected patterns; no Blazegraph extensions (`wikibase:around`,
+      `mwapi`, hints, `INCLUDE`).
 - [ ] The `title` says what the result is and names the value
       (`{valueLabel}`) or the item (`{itemLabel}`) it is about.
 

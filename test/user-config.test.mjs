@@ -126,6 +126,8 @@ test("queries are read from Query Service links", () => {
   const q = "SELECT * WHERE { ?s ?p ?o }";
   assert.equal(queryFromServiceUrl("https://query.wikidata.org/#" + encodeURIComponent(q)), q);
   assert.equal(queryFromServiceUrl("https://query.wikidata.org/embed.html#" + encodeURIComponent(q)), q);
+  assert.equal(queryFromServiceUrl("https://query-next.wikidata.org/#" + encodeURIComponent(q)), q);
+  assert.equal(queryFromServiceUrl("https://query-next.wikidata.org/embed.html#" + encodeURIComponent(q)), q);
   assert.equal(queryFromServiceUrl("https://example.org/#query=" + encodeURIComponent(q)), q);
   assert.equal(queryFromServiceUrl("https://w.wiki/ABC"), null);
   assert.equal(queryFromServiceUrl("https://query.wikidata.org/#%E0%A4%A"), null);

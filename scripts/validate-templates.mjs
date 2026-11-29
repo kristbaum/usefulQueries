@@ -129,7 +129,7 @@ function collectPlaceholders(text) {
  * @param {unknown} tpl - The parsed JSON
  * @param {"query"|"link"} kind - Which template flavour to check against
  * @param {{sparqlChecks?: boolean}} [options] - sparqlChecks: also run the
- *   WDQS/QLever portability rules (default true). The runtime turns them off
+ *   WDQS v2 / Blazegraph portability rules (default true). The runtime turns them off
  *   for templates from a user's config page and shows them as warnings instead.
  * @returns {string[]} Human-readable problems; empty means valid.
  */
@@ -250,7 +250,7 @@ export function validateTemplate(tpl, kind, options = {}) {
           `"template" uses {${name}} without a prefix; it expands to a bare ID like Q42, so write ${ID_PLACEHOLDER_USAGE[name]}`,
         );
       }
-      // Portability between WDQS and QLever — see TEMPLATE_GUIDE.md.
+      // Portability between WDQS v2 (QLever) and Blazegraph — see TEMPLATE_GUIDE.md.
       if (sparqlChecks) errors.push(...checkSparql(tpl.template));
     }
   } else {

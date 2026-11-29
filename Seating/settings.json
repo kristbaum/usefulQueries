@@ -1,7 +1,5 @@
 {
-  "queryServiceUrl": "https://query.wikidata.org/",
-  "queryEmbedUrl": "https://query.wikidata.org/embed.html",
-  "enableQLever": true,
-  "toQLeverUrl": "https://to-qlever.toolforge.org/to-qlever",
+  "queryServiceUrl": "https://query-next.wikidata.org/",
+  "queryEmbedUrl": "https://query-next.wikidata.org/embed.html",
   "allowedNamespace": 0
 }

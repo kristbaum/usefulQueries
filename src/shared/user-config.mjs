@@ -255,7 +255,7 @@ export function mergeTemplates(builtins, userTemplates, disabled, replaced = [])
 
 /**
  * Extract the SPARQL text from a Query Service URL, e.g.
- * https://query.wikidata.org/#SELECT... or .../embed.html#..., also with the
+ * https://query-next.wikidata.org/#SELECT... or .../embed.html#... (any host), also with the
  * `#query=` form some tools produce. Short links (w.wiki/…) cannot be resolved
  * from the browser and return null.
  * @param {string} url

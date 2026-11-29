@@ -34,7 +34,6 @@ const wikiPath = path.join(buildDir, `${baseName}.wiki`);
 const SRC_FILES = [
   "helpers.js",
   "<shared>",
-  "qlever.js",
   "ui.js",
   "dom.js",
   "processing.js",
@@ -165,15 +164,6 @@ const settings = {
   templateGuideUrl: "https://raw.githubusercontent.com/kristbaum/usefulQueries/main/TEMPLATE_GUIDE.md",
   ...JSON.parse(await readFile(settingsPath, "utf8")),
 };
-// QLever (via the To QLever tool) only indexes Wikidata, so the runtime only
-// ever sees enableQLever: true on Wikidata builds.
-const isWikidata = settings.queryServiceUrl.includes("query.wikidata.org");
-settings.enableQLever = isWikidata && settings.enableQLever === true;
-
-console.log(
-  `[assemble] Target: ${isWikidata ? "Wikidata" : "non-Wikidata"}, QLever: ${settings.enableQLever ? "on" : "off"}`,
-);
-
 // Load framework and templates. A malformed template is an authoring mistake,
 // so report it plainly instead of dumping a stack trace.
 const framework = await readFile(frameworkPath, "utf8");

@@ -28,6 +28,27 @@ function sparqlEndpoint() {
   return SETTINGS.sparqlEndpoint || new URL("sparql", SETTINGS.queryServiceUrl).href;
 }
 
+/**
+ * The useful part of a failed query's response body. WDQS v2 (QLever) answers
+ * with JSON ({"errorType": …, "message": …}); Blazegraph, still behind most
+ * other Wikibases, with a Java stack trace whose first matching line names
+ * the problem.
+ * @param {string} body
+ * @returns {string}
+ */
+function sparqlErrorMessage(body) {
+  try {
+    const json = JSON.parse(body);
+    if (json && typeof json.message === "string") {
+      return json.message.split("\n")[0].trim().slice(0, 400);
+    }
+  } catch {
+    // Not JSON: fall through to the plain-text form.
+  }
+  const line = body.split("\n").find((l) => /Exception|error/i.test(l)) || body.slice(0, 300);
+  return line.trim().slice(0, 400);
+}
+
 /** Label of a property as shown on the current page, or its ID. */
 function propertyLabelOnPage(propertyId) {
   const $el = getPropertyElement(propertyId);
@@ -714,9 +735,7 @@ function mountEditor(Vue, Codex) {
           .then(function (response) {
             if (!response.ok) {
               return response.text().then(function (body) {
-                // WDQS puts the parser message in the first lines of the body.
-                const line = body.split("\n").find((l) => /Exception|error/i.test(l)) || body.slice(0, 300);
-                throw new Error("HTTP " + response.status + ": " + line.trim().slice(0, 400));
+                throw new Error("HTTP " + response.status + ": " + sparqlErrorMessage(body));
               });
             }
             return response.json();

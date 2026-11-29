@@ -2,7 +2,7 @@
 // usefulQueries — Template Format Reference
 // ============================================================
 // Annotated skeletons only. The full guide, including how to choose the
-// scope and how to write SPARQL that runs on WDQS and QLever, is
+// scope and how to write SPARQL that runs on WDQS v2 (QLever), is
 // TEMPLATE_GUIDE.md. Real templates are plain JSON: no comments.
 //
 // Place query templates in:  templates/queries/<name>.json

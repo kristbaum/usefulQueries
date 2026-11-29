@@ -16,14 +16,13 @@ usefulQueries/
 │   ├── ui.js                 # Vue/Codex components: popup and link buttons
 │   ├── dom.js                # DOM helpers: locates property/statement/indicator elements
 │   ├── helpers.js            # Pure utilities: replacePlaceholders(), encodeQueryString()
-│   ├── qlever.js             # Builds "To QLever" links (conversion happens in that tool)
 │   ├── config.js             # Loads/saves the user's config page (User:<name>/<configName>.json)
 │   ├── editor.js             # Edit mode on item pages + the add/edit-button dialog
 │   ├── settings-page.js      # Special:BlankPage/<configName>: toggles, own buttons, import
 │   ├── shared/
 │   │   ├── user-config.mjs   # Pure config logic (parse, validate, merge, generalize queries); tested directly
 │   │   └── llm-prompt.mjs    # Builds the editor's "ask an AI chatbot" prompt; tested directly
-│   └── settings.json         # Runtime config: query service URLs, QLever toggle
+│   └── settings.json         # Runtime config: query service URLs, namespace
 ├── templates/
 │   ├── queries/              # One JSON file per query button (see template format below)
 │   └── links/                # One JSON file per external link button
@@ -31,7 +30,7 @@ usefulQueries/
 │   ├── assemble.mjs          # Build script: assembles src + templates → output files
 │   ├── generate-wiki.mjs     # Regenerates the query/link overviews in usefulQueries.wiki
 │   ├── validate-templates.mjs # Template schema checks, run by the build
-│   └── check-sparql.mjs      # WDQS/QLever portability checks, run by the build
+│   └── check-sparql.mjs      # WDQS v2 (QLever) / Blazegraph portability checks, run by the build
 ├── framework.js              # Outer IIFE wrapper injected by the build
 ├── TEMPLATE_GUIDE.md         # How to write templates — self-contained, for LLM agents and users
 ├── usefulQueries.wiki        # On-wiki documentation; its overview sections are generated
@@ -56,7 +55,7 @@ deps) covers:
   schema and pins the rejection cases.
 - `test/wiki-overview.test.mjs` fails if the generated overviews in
   `usefulQueries.wiki` are stale (i.e. templates changed without a rebuild).
-- `test/check-sparql.test.mjs` pins the WDQS/QLever portability rules described
+- `test/check-sparql.test.mjs` pins the WDQS v2 / Blazegraph portability rules described
   below, and asserts that every shipped query template still satisfies them.
 - `test/user-config.test.mjs` covers parsing, validating and merging user configs.
 - `test/llm-prompt.test.mjs` pins what the editor's AI prompt tells the chatbot.
@@ -84,7 +83,7 @@ Keep them green before committing.
    the `src/` files, since they all share one scope.
    Then concatenates everything at the framework's single `/* __SOURCES__ */`
    marker, in the order of `SRC_FILES` in `assemble.mjs`: `helpers.js`, the shared
-   modules, `qlever.js`, `ui.js`, `dom.js`, `processing.js`, `config.js`,
+   modules, `ui.js`, `dom.js`, `processing.js`, `config.js`,
    `editor.js`, `settings-page.js`, `main.js`. A new source file only needs an
    entry there.
 6. Writes `usefulQueries.js` (readable) and `minified_usefulQueries.js` (terser-minified;
@@ -102,8 +101,8 @@ Keep them green before committing.
 ## Writing templates
 
 Everything about *designing* a template — the field reference, placeholders,
-how to choose `scope`, and the rules for SPARQL that runs on both WDQS and
-QLever — lives in [TEMPLATE_GUIDE.md](TEMPLATE_GUIDE.md). It is written to be
+how to choose `scope`, and the rules for SPARQL that runs on WDQS v2 (QLever)
+and Blazegraph — lives in [TEMPLATE_GUIDE.md](TEMPLATE_GUIDE.md). It is written to be
 handed to an LLM on its own, so script users can create buttons without reading
 this file. Read it before adding or changing anything in `templates/` or a
 profile's `templates/`.
@@ -132,17 +131,15 @@ a ready SPARQL term; the old names (`{itemQid}`, `{valueQid}`, …) are rejected
 - Template matching is done via pre-built lookup indexes in `processing.js` (`_templateIndex`), keyed `<scope>:<section>:<propertyId>`. They are rebuilt by `setActiveTemplates()` when the user's config loads.
 - `section` (`statement` | `qualifiers` | `references`) places property/value buttons on qualifiers or reference snaks. These are located by snak hash (`.wikibase-snakview-<hash>` on desktop, `[data-snak-hash]` on mobile); mobile references are not rendered at load and get no buttons.
 - On viewports narrower than 900 px the popup is replaced with a plain link button (no iframe).
-- The QLever integration is toggled by `enableQLever` in `src/settings.json`. The build forces it off for any query service other than Wikidata's, and `getQLeverUrl()` returns null when it is off. The popup's QLever action just hands the WDQS URL to the [To QLever](https://to-qlever.toolforge.org/) Toolforge tool, which converts the query server-side and redirects to QLever — the script does no SPARQL rewriting itself.
+- Wikidata builds use WDQS v2 (`query-next.wikidata.org`, the QLever-based service; v1 `query.wikidata.org` is retired by June 2027). It answers errors as JSON (`{"errorType","message"}`), which the editor preview reads (`sparqlErrorMessage()`), keeping the plain-text fallback for Blazegraph Wikibases. The old "Open in QLever" popup action and its To QLever settings are gone: the main query service is QLever now.
 - The script uses Wikimedia Codex (Vue 3 components) loaded via `mw.loader`. Do not import external libraries.
 
 ## Settings (`src/settings.json`)
 
 ```jsonc
 {
-  "queryServiceUrl": "https://query.wikidata.org/",       // Base URL for query links
-  "queryEmbedUrl":   "https://query.wikidata.org/embed.html", // URL for iframe embeds
-  "enableQLever":    true,                                 // Include QLever links in popups
-  "toQLeverUrl":     "https://to-qlever.toolforge.org/to-qlever",
+  "queryServiceUrl": "https://query-next.wikidata.org/",       // Base URL for query links (WDQS v2)
+  "queryEmbedUrl":   "https://query-next.wikidata.org/embed.html", // URL for iframe embeds
   "allowedNamespace": 0,                                   // Namespace of item pages (120 on many Wikibase Cloud wikis)
   // Optional, filled in by the build when absent:
   // "configName":    "usefulQueries",                     // User:<name>/<configName>.json
@@ -153,4 +150,4 @@ a ready SPARQL term; the old names (`{itemQid}`, `{valueQid}`, …) are rejected
 }
 ```
 
-Changing `queryServiceUrl` / `queryEmbedUrl` to another Wikibase endpoint is the main way to run the script on a non-Wikidata wiki. Set `enableQLever: false` for non-Wikidata installs.
+Changing `queryServiceUrl` / `queryEmbedUrl` to another Wikibase endpoint is the main way to run the script on a non-Wikidata wiki.

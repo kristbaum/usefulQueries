@@ -1,7 +1,5 @@
 {
   "queryServiceUrl": "https://resanode.wikibase.cloud/query/",
   "queryEmbedUrl": "https://resanode.wikibase.cloud/query/embed.html",
-  "enableQLever": false,
-  "toQLeverUrl": "https://to-qlever.toolforge.org/to-qlever",
   "allowedNamespace": 120
 }

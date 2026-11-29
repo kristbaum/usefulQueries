@@ -203,6 +203,11 @@ export function buildQueryPrompt(opts) {
     "- Always set a LIMIT (usually 100–400). If the core pattern can match many rows, LIMIT them " +
       "in a subselect first and add OPTIONALs and labels outside it.",
     '- End the WHERE clause with SERVICE wikibase:label { bd:serviceParam wikibase:language "[AUTO_LANGUAGE],mul,en". }',
+    "- Only select ?xLabel (or ?xDescription) when a triple pattern binds ?x. A label for a " +
+      "variable that is never bound, or only set by a BIND, makes the query time out.",
+    "- Write standard SPARQL 1.1. No Blazegraph extensions: no SERVICE wikibase:around or " +
+      "wikibase:box (filter on geof:distance(?coordinates, ?center) in km instead), no " +
+      "wikibase:mwapi, no query hints, no named subqueries (INCLUDE).",
     "- Never put two unconnected patterns in one OPTIONAL; write one OPTIONAL per pattern.",
     "- Don't repeat the same OPTIONAL in several UNION arms; put it once after the UNION.",
     "- Avoid property-path alternation like (wdt:P1|wdt:P2) on large relations; use UNION, " +

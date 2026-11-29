@@ -17,10 +17,8 @@ $(function () {
     repositoryUrl: "https://github.com/kristbaum/usefulQueries",
     helpUrl: "https://www.wikidata.org/wiki/User:Kristbaum/usefulQueries#Your_own_buttons",
     templateGuideUrl: "https://raw.githubusercontent.com/kristbaum/usefulQueries/main/TEMPLATE_GUIDE.md",
-    queryServiceUrl: "https://query.wikidata.org/",
-    queryEmbedUrl: "https://query.wikidata.org/embed.html",
-    enableQLever: true,
-    toQLeverUrl: "https://to-qlever.toolforge.org/to-qlever",
+    queryServiceUrl: "https://query-next.wikidata.org/",
+    queryEmbedUrl: "https://query-next.wikidata.org/embed.html",
     allowedNamespace: 0,
   };
 
@@ -190,7 +188,7 @@ LIMIT 100`,
       propertyId: ["P106"],
       valueId: ["Q1028181","Q1281618"],
       template: `#defaultView:ImageGrid
-SELECT ?item ?creator ?creatorLabel ?image WHERE {
+SELECT ?item ?itemLabel ?image WHERE {
   ?item wdt:P170 wd:{itemId}.
   OPTIONAL { ?item wdt:P18 ?image. }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "[AUTO_LANGUAGE],mul,en". }
@@ -841,10 +839,11 @@ LIMIT 2000`,
 // Build-time SPARQL portability checks for templates/queries/*.json.
 //
 // The schema checks in validate-templates.mjs catch templates that never show
-// up. These catch templates that show up and then time out: every query here is
-// also offered as a QLever link, and the two engines plan SPARQL very
-// differently. The rules encoded below are the ones written up in TEMPLATE_GUIDE.md
-// under "Writing the SPARQL".
+// up. These catch templates that show up and then time out: Wikidata's query
+// service (WDQS v2) runs QLever, which plans SPARQL very differently from the
+// Blazegraph engine most templates were first written for, and other Wikibases
+// still run Blazegraph. The rules encoded below are the ones written up in
+// TEMPLATE_GUIDE.md under "Writing the SPARQL".
 //
 // These are deliberately syntactic. They are not a SPARQL parser and cannot
 // judge selectivity — they pin the mistakes that have actually shipped. One is
@@ -981,8 +980,19 @@ function checkLabelServiceLast(lines) {
   // query that labels by hand, is not a label service call.
   const svc = lines.findIndex((l) => /SERVICE\s+wikibase:label/i.test(stripComment(l)));
   if (svc === -1) return [];
+  // Skip the service's own body, which may span several lines when it names
+  // its label variables explicitly.
+  let depth = 0;
+  let end = svc;
+  for (; end < lines.length; end++) {
+    for (const c of stripComment(lines[end])) {
+      if (c === "{") depth++;
+      else if (c === "}") depth--;
+    }
+    if (depth <= 0) break;
+  }
   const offenders = [];
-  for (let i = svc + 1; i < lines.length; i++) {
+  for (let i = end + 1; i < lines.length; i++) {
     const line = stripComment(lines[i]).trim();
     if (!line || TAIL_RE.test(line)) continue;
     offenders.push(`line ${i + 1}: ${line}`);
@@ -990,7 +1000,7 @@ function checkLabelServiceLast(lines) {
   return offenders.length
     ? [
         "SERVICE wikibase:label must be the last pattern in the WHERE clause " +
-          `(the QLever converter places its rdfs:label blocks from what it sees before it); ` +
+          `(WDQS v2 places its rdfs:label lookups from what it sees before it); ` +
           `found ${offenders.length} pattern(s) after it, first is ${offenders[0]}`,
       ]
     : [];
@@ -998,7 +1008,7 @@ function checkLabelServiceLast(lines) {
 
 /**
  * Rule: an OPTIONAL body must not contain patterns that share no variable —
- * QLever materialises the cross product of the two relations.
+ * QLever (WDQS v2) materialises the cross product of the two relations.
  * @param {string} query
  * @returns {string[]}
  */
@@ -1062,6 +1072,75 @@ function checkLabelLanguages(query) {
 }
 
 /**
+ * Find every `<keyword> … { … }` / `<keyword> ( … )` block, matching the
+ * bracket that follows the keyword. Returns [start, end) ranges.
+ * @param {string} query
+ * @param {RegExp} re - Global regex ending at the opening bracket
+ * @returns {[number, number][]}
+ */
+function bracketRanges(query, re) {
+  const ranges = [];
+  let m;
+  while ((m = re.exec(query)) !== null) {
+    const open = query[m.index + m[0].length - 1];
+    const close = open === "(" ? ")" : "}";
+    let depth = 1;
+    let i = m.index + m[0].length;
+    for (; i < query.length && depth > 0; i++) {
+      if (query[i] === open) depth++;
+      else if (query[i] === close) depth--;
+    }
+    ranges.push([m.index, i]);
+  }
+  return ranges;
+}
+
+function cutRanges(text, ranges) {
+  let out = text;
+  for (const [a, b] of [...ranges].sort((x, y) => y[0] - x[0])) {
+    out = out.slice(0, a) + " " + out.slice(b);
+  }
+  return out;
+}
+
+/**
+ * Rule: every `?xLabel` / `?xDescription` / `?xAltLabel` the query projects
+ * needs its `?x` bound by a triple pattern. WDQS v2 turns a label lookup for
+ * a variable that is never bound — selected by mistake, or computed by a BIND
+ * that can come out unbound — into a join against every labelled entity, and
+ * the query times out (Blazegraph silently returned nothing).
+ * @param {string} query - Comment-stripped query
+ * @returns {string[]}
+ */
+function checkLabelTargetsBound(query) {
+  if (!/SERVICE\s+wikibase:label/i.test(query)) return [];
+  const select = /\bSELECT\b/i.exec(query);
+  if (!select) return [];
+  const brace = query.indexOf("{", select.index);
+  if (brace === -1) return [];
+  // Variables introduced as `(… AS ?x)` are computed, not looked up.
+  const head = query.slice(select.index, brace).replace(/\bAS\s+\?[A-Za-z_][A-Za-z0-9_]*/gi, " ");
+  const body = cutRanges(query.slice(brace), [
+    ...bracketRanges(query.slice(brace), /\bBIND\s*\(/gi),
+    ...bracketRanges(query.slice(brace), /\bSERVICE\s+wikibase:label\s*\{/gi),
+  ]);
+  // A `…Label` the query assigns itself (`BIND("Birth" AS ?edgeLabel)`) is
+  // not looked up either.
+  const assigned = new Set([...query.matchAll(/\bAS\s+(\?[A-Za-z_][A-Za-z0-9_]*)/gi)].map((m) => m[1]));
+  const errors = [];
+  for (const v of variablesIn(head)) {
+    const m = /^\?([A-Za-z_][A-Za-z0-9_]*?)(AltLabel|Label|Description)$/.exec(v);
+    if (!m || !m[1] || assigned.has(v)) continue;
+    if (new RegExp(`\\?${m[1]}(?![A-Za-z0-9_])`).test(body)) continue;
+    errors.push(
+      `${v} is selected, but ?${m[1]} is not bound by any triple pattern — WDQS v2 then ` +
+        `looks up labels for every entity and times out; label a variable the WHERE clause binds`,
+    );
+  }
+  return errors;
+}
+
+/**
  * Run every SPARQL portability check over one query template's lines.
  * @param {string[]} lines - The `template` array of a query template
  * @returns {string[]} Human-readable problems; empty means clean.
@@ -1073,6 +1152,7 @@ function checkSparql(lines) {
     ...checkOptionalsConnected(query),
     ...checkNoDuplicateOptionals(query),
     ...checkLabelLanguages(query),
+    ...checkLabelTargetsBound(query),
   ];
 }
 
@@ -1206,7 +1286,7 @@ function collectPlaceholders(text) {
  * @param {unknown} tpl - The parsed JSON
  * @param {"query"|"link"} kind - Which template flavour to check against
  * @param {{sparqlChecks?: boolean}} [options] - sparqlChecks: also run the
- *   WDQS/QLever portability rules (default true). The runtime turns them off
+ *   WDQS v2 / Blazegraph portability rules (default true). The runtime turns them off
  *   for templates from a user's config page and shows them as warnings instead.
  * @returns {string[]} Human-readable problems; empty means valid.
  */
@@ -1327,7 +1407,7 @@ function validateTemplate(tpl, kind, options = {}) {
           `"template" uses {${name}} without a prefix; it expands to a bare ID like Q42, so write ${ID_PLACEHOLDER_USAGE[name]}`,
         );
       }
-      // Portability between WDQS and QLever — see TEMPLATE_GUIDE.md.
+      // Portability between WDQS v2 (QLever) and Blazegraph — see TEMPLATE_GUIDE.md.
       if (sparqlChecks) errors.push(...checkSparql(tpl.template));
     }
   } else {
@@ -1673,7 +1753,7 @@ function mergeTemplates(builtins, userTemplates, disabled, replaced = []) {
 
 /**
  * Extract the SPARQL text from a Query Service URL, e.g.
- * https://query.wikidata.org/#SELECT... or .../embed.html#..., also with the
+ * https://query-next.wikidata.org/#SELECT... or .../embed.html#... (any host), also with the
  * `#query=` form some tools produce. Short links (w.wiki/…) cannot be resolved
  * from the browser and return null.
  * @param {string} url
@@ -2131,6 +2211,11 @@ function buildQueryPrompt(opts) {
     "- Always set a LIMIT (usually 100–400). If the core pattern can match many rows, LIMIT them " +
       "in a subselect first and add OPTIONALs and labels outside it.",
     '- End the WHERE clause with SERVICE wikibase:label { bd:serviceParam wikibase:language "[AUTO_LANGUAGE],mul,en". }',
+    "- Only select ?xLabel (or ?xDescription) when a triple pattern binds ?x. A label for a " +
+      "variable that is never bound, or only set by a BIND, makes the query time out.",
+    "- Write standard SPARQL 1.1. No Blazegraph extensions: no SERVICE wikibase:around or " +
+      "wikibase:box (filter on geof:distance(?coordinates, ?center) in km instead), no " +
+      "wikibase:mwapi, no query hints, no named subqueries (INCLUDE).",
     "- Never put two unconnected patterns in one OPTIONAL; write one OPTIONAL per pattern.",
     "- Don't repeat the same OPTIONAL in several UNION arms; put it once after the UNION.",
     "- Avoid property-path alternation like (wdt:P1|wdt:P2) on large relations; use UNION, " +
@@ -2186,23 +2271,6 @@ function buildQueryPrompt(opts) {
     );
   }
   return lines.join("\n");
-}
-
-// ===== QLEVER =====
-
-/**
- * Build a "To QLever" link for a query. The Toolforge tool
- * (https://to-qlever.toolforge.org/) parses the WDQS query, rewrites the
- * Blazegraph-specific parts (label service, named subqueries, query hints,
- * missing prefixes) and redirects to QLever with the converted query.
- * The build turns enableQLever off for every wiki but Wikidata.
- * @param {string} querystring - The encoded query string (starts with "#")
- * @returns {string|null} To QLever URL, or null if disabled
- */
-function getQLeverUrl(querystring) {
-  if (!SETTINGS.enableQLever) return null;
-  const queryServiceHref = SETTINGS.queryServiceUrl + querystring;
-  return SETTINGS.toQLeverUrl + "?url=" + encodeURIComponent(queryServiceHref);
 }
 
 // ===== UI CREATION FUNCTIONS =====
@@ -2305,7 +2373,6 @@ function createQueryPopup(
     title,
     queryServiceHref: SETTINGS.queryServiceUrl + querystring,
     embedHref: SETTINGS.queryEmbedUrl + querystring,
-    qleverHref: getQLeverUrl(querystring),
     placement: (scope === "value") ? "bottom" : "bottom-start",
     ref: ref || null,
   });
@@ -2329,7 +2396,6 @@ const UsefulQueriesPopover = {
         label: "Open in query service",
         actionType: "progressive",
       },
-      defaultAction: this.button.qleverHref ? { label: "Open in QLever" } : null,
     };
   },
   mounted: function () {
@@ -2338,11 +2404,6 @@ const UsefulQueriesPopover = {
   methods: {
     openQueryService: function () {
       window.open(this.button.queryServiceHref, "_blank", "noopener,noreferrer");
-    },
-    openQLever: function () {
-      if (this.button.qleverHref) {
-        window.open(this.button.qleverHref, "_blank", "noopener,noreferrer");
-      }
     },
   },
   template: `
@@ -2368,11 +2429,9 @@ const UsefulQueriesPopover = {
         :use-close-button="true"
         :use-bottom-sheet="true"
         :primary-action="primaryAction"
-        :default-action="defaultAction"
         class="usefulqueries-popover"
         style="z-index: 999;"
         @primary="openQueryService"
-        @default="openQLever"
       >
         <iframe
           v-if="open"
@@ -3322,6 +3381,27 @@ function sparqlEndpoint() {
   return SETTINGS.sparqlEndpoint || new URL("sparql", SETTINGS.queryServiceUrl).href;
 }
 
+/**
+ * The useful part of a failed query's response body. WDQS v2 (QLever) answers
+ * with JSON ({"errorType": …, "message": …}); Blazegraph, still behind most
+ * other Wikibases, with a Java stack trace whose first matching line names
+ * the problem.
+ * @param {string} body
+ * @returns {string}
+ */
+function sparqlErrorMessage(body) {
+  try {
+    const json = JSON.parse(body);
+    if (json && typeof json.message === "string") {
+      return json.message.split("\n")[0].trim().slice(0, 400);
+    }
+  } catch {
+    // Not JSON: fall through to the plain-text form.
+  }
+  const line = body.split("\n").find((l) => /Exception|error/i.test(l)) || body.slice(0, 300);
+  return line.trim().slice(0, 400);
+}
+
 /** Label of a property as shown on the current page, or its ID. */
 function propertyLabelOnPage(propertyId) {
   const $el = getPropertyElement(propertyId);
@@ -4008,9 +4088,7 @@ function mountEditor(Vue, Codex) {
           .then(function (response) {
             if (!response.ok) {
               return response.text().then(function (body) {
-                // WDQS puts the parser message in the first lines of the body.
-                const line = body.split("\n").find((l) => /Exception|error/i.test(l)) || body.slice(0, 300);
-                throw new Error("HTTP " + response.status + ": " + line.trim().slice(0, 400));
+                throw new Error("HTTP " + response.status + ": " + sparqlErrorMessage(body));
               });
             }
             return response.json();
