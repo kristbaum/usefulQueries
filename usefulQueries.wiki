@@ -1,7 +1,9 @@
 [[File:UsefulQueriesALW2026.webm|thumb|Presentation about the usefulQueries Tool at [[:de:Wikipedia:Art_History_Loves_Wiki|ALW2026]] (In German)]]
+[[File:UsefulQueries vanGogh example 02.png|thumb|A map of places related to Vincent van Gogh, opened from the 🗺️ button next to his occupation]]
 '''usefulQueries''' is a user script that adds small buttons to Wikidata item pages. Each button opens a link or runs a pre-written (and hopefully useful) SPARQL query tailored to the item you are currently viewing, opening the result directly in the Wikidata Query Service. The script detects which properties and values an item has and only shows buttons that are relevant, so a painter gets different buttons than a university.
 
 == How to use it ==
+[[File:UsefulQueries Screenshot 01.png|thumb|Clicking a button opens the query result in a popup]]
 
 Add the following line to your [[Special:MyPage/common.js|common.js]]:
 <syntaxhighlight lang="js">
@@ -13,7 +15,7 @@ The source code is available [https://github.com/kristbaum/usefulQueries/ on Git
 
 == Query service ==
 
-The buttons run their queries on [https://query-next.wikidata.org/ WDQS v2], the new Wikidata Query Service built on the QLever engine (see [[Wikidata:SPARQL query service/WDQS backend update]]). It is much faster than the old <code>query.wikidata.org</code>, so the separate "Open in QLever" link the popup used to offer is gone: ''Open in query service'' now opens QLever directly. Queries you write for your own buttons should follow standard SPARQL 1.1. Blazegraph extensions such as <code>wikibase:around</code>, <code>wikibase:mwapi</code> or query hints don't work there (see [[Wikidata:SPARQL query service/WDQS backend update/Migrate|the migration guide]]).
+The buttons run their queries on [https://query-next.wikidata.org/ WDQS v2], the new Wikidata Query Service built on the QLever engine (see [[Wikidata:SPARQL query service/WDQS backend update]]). Queries you write for your own buttons should follow standard SPARQL 1.1. Blazegraph extensions such as <code>wikibase:around</code>, <code>wikibase:mwapi</code> or query hints don't work there (see [[Wikidata:SPARQL query service/WDQS backend update/Migrate|the migration guide]]).
 
 == Your own buttons ==
 
@@ -22,6 +24,7 @@ You can hide built-in buttons and make your own, directly on the wiki. Nothing n
 There are two places to work: the '''settings page''' for an overview, and '''edit mode''' on an item page for adding buttons where they should appear.
 
 === Settings page ===
+[[File:UsefulQueries Screenshot 02.png|thumb|The settings page]]
 
 Open it from the Tools menu (''usefulQueries settings'') or go to [[Special:BlankPage/usefulQueries]]. It has four parts:
 
@@ -35,6 +38,8 @@ Open it from the Tools menu (''usefulQueries settings'') or go to [[Special:Blan
 : Nothing is stored until you press ''Save''. The first save creates your config page. If the page was changed in another tab in the meantime, saving stops and asks you to reload, so nothing gets overwritten.
 
 === Edit mode ===
+[[File:UsefulQueries Screenshot 03.png|thumb|Edit mode and the settings page are in the Tools menu]]
+[[File:UsefulQueries Screenshot 05.png|thumb|Edit mode: ✎, ✕ and + next to a statement]]
 
 On any item, choose ''usefulQueries: edit buttons'' in the Tools menu. Choose it again to leave edit mode. While it is on, three small controls appear:
 
@@ -56,6 +61,7 @@ The '''+''' appears in these places:
 * next to properties and values inside references, e.g. ''stated in'' (desktop only, since the mobile view only builds references when you open them)
 
 === Adding a button, step by step ===
+[[File:UsefulQueries Screenshot 04.png|thumb|The editor, here editing a copy of a built-in button]]
 
 A statement is a triple: the item is the '''subject''', the property the '''predicate''', and the value the '''object'''. The editor uses these three parts to work out where a button goes and what it can refer to.
 
