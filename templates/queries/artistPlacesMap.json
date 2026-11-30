@@ -1,12 +1,22 @@
 {
-  "id": "painterPlacesMap",
+  "id": "artistPlacesMap",
   "example": "Q5598",
   "scope": "value",
   "propertyId": [
     "P106"
   ],
   "valueId": [
-    "Q1028181"
+    "Q1028181",
+    "Q1281618",
+    "Q11569986",
+    "Q15296811",
+    "Q329439",
+    "Q10862983",
+    "Q16947657",
+    "Q1925963",
+    "Q3391743",
+    "Q18435135",
+    "Q22669155"
   ],
   "template": [
     "#defaultView:Map",
@@ -32,7 +42,7 @@
     "    BIND(\"Work location\" AS ?layer)",
     "  }",
     "  UNION",
-    "  # Museums/institutions with painter's works",
+    "  # Museums/institutions with the artist's works",
     "  {",
     "    ?artwork wdt:P170 wd:{itemId}.",
     "    ?artwork wdt:P195 ?place.",

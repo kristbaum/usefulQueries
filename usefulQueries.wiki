@@ -186,11 +186,13 @@ These buttons appear next to each value of the listed property (or only next to 
 |-
 | 📅 || Timeline of buildings designed by {itemLabel} || {{P|P106}} || {{Q|Q42973}} || Timeline || [[Q41508#P106|{{Label|Q41508}} <small>(Q41508)</small>]] || [https://github.com/kristbaum/usefulQueries/blob/main/templates/queries/architectWorksTimelineOccupation.json architectWorksTimelineOccupation.json]
 |-
-| 📅 || Artistic timeline of {itemLabel} || {{P|P106}} || {{Q|Q1028181}} || Timeline || [[Q454172#P106|{{Label|Q454172}} <small>(Q454172)</small>]] || [https://github.com/kristbaum/usefulQueries/blob/main/templates/queries/artistTimeline.json artistTimeline.json]
+| 🗺️ || Places related to {itemLabel} || {{P|P106}} || {{Q|Q1028181}} or {{Q|Q1281618}} or {{Q|Q11569986}} or {{Q|Q15296811}} or {{Q|Q329439}} or {{Q|Q10862983}} or {{Q|Q16947657}} or {{Q|Q1925963}} or {{Q|Q3391743}} or {{Q|Q18435135}} or {{Q|Q22669155}} || Map || [[Q5598#P106|{{Label|Q5598}} <small>(Q5598)</small>]] || [https://github.com/kristbaum/usefulQueries/blob/main/templates/queries/artistPlacesMap.json artistPlacesMap.json]
 |-
-| 📍 || Artwork locations of {itemLabel} || {{P|P106}} || {{Q|Q1028181}} || Map || [[Q454172#P106|{{Label|Q454172}} <small>(Q454172)</small>]] || [https://github.com/kristbaum/usefulQueries/blob/main/templates/queries/artworkLocationsMap.json artworkLocationsMap.json]
+| 📅 || Artistic timeline of {itemLabel} || {{P|P106}} || {{Q|Q1028181}} or {{Q|Q1281618}} or {{Q|Q11569986}} or {{Q|Q15296811}} or {{Q|Q329439}} or {{Q|Q10862983}} or {{Q|Q16947657}} or {{Q|Q1925963}} or {{Q|Q3391743}} or {{Q|Q18435135}} or {{Q|Q22669155}} || Timeline || [[Q454172#P106|{{Label|Q454172}} <small>(Q454172)</small>]] || [https://github.com/kristbaum/usefulQueries/blob/main/templates/queries/artistTimeline.json artistTimeline.json]
 |-
-| 🖼️ || Artworks by {itemLabel} on Commons || {{P|P106}} || {{Q|Q1028181}} or {{Q|Q1281618}} || ImageGrid || [[Q454172#P106|{{Label|Q454172}} <small>(Q454172)</small>]] || [https://github.com/kristbaum/usefulQueries/blob/main/templates/queries/artworks.json artworks.json]
+| 📍 || Artwork locations of {itemLabel} || {{P|P106}} || {{Q|Q1028181}} or {{Q|Q1281618}} or {{Q|Q11569986}} or {{Q|Q15296811}} or {{Q|Q329439}} or {{Q|Q10862983}} or {{Q|Q16947657}} or {{Q|Q1925963}} or {{Q|Q3391743}} or {{Q|Q18435135}} or {{Q|Q22669155}} || Map || [[Q454172#P106|{{Label|Q454172}} <small>(Q454172)</small>]] || [https://github.com/kristbaum/usefulQueries/blob/main/templates/queries/artworkLocationsMap.json artworkLocationsMap.json]
+|-
+| 🖼️ || Artworks by {itemLabel} on Commons || {{P|P106}} || {{Q|Q1028181}} or {{Q|Q1281618}} or {{Q|Q11569986}} or {{Q|Q15296811}} or {{Q|Q329439}} or {{Q|Q10862983}} or {{Q|Q16947657}} or {{Q|Q1925963}} or {{Q|Q3391743}} or {{Q|Q18435135}} or {{Q|Q22669155}} || ImageGrid || [[Q454172#P106|{{Label|Q454172}} <small>(Q454172)</small>]] || [https://github.com/kristbaum/usefulQueries/blob/main/templates/queries/artworks.json artworks.json]
 |-
 | 📖 || Literary works by {itemLabel} || {{P|P106}} || {{Q|Q18844224}} or {{Q|Q36180}} or {{Q|Q6625963}} || Table || [[Q42#P106|{{Label|Q42}} <small>(Q42)</small>]] || [https://github.com/kristbaum/usefulQueries/blob/main/templates/queries/authorWorks.json authorWorks.json]
 |-
@@ -219,8 +221,6 @@ These buttons appear next to each value of the listed property (or only next to 
 | 📖 || Other objects described by {valueLabel} || {{P|P1343}} || ''any value'' || Table || [[Q346156#P1343|{{Label|Q346156}} <small>(Q346156)</small>]] || [https://github.com/kristbaum/usefulQueries/blob/main/templates/queries/objectsDescribedBySource.json objectsDescribedBySource.json]
 |-
 | 📍 || Other objects on {valueLabel} || {{P|P669}} || ''any value'' || Map || [[Q2319704#P669|{{Label|Q2319704}} <small>(Q2319704)</small>]] || [https://github.com/kristbaum/usefulQueries/blob/main/templates/queries/objectsStreet.json objectsStreet.json]
-|-
-| 🗺️ || Places related to {itemLabel} || {{P|P106}} || {{Q|Q1028181}} || Map || [[Q5598#P106|{{Label|Q5598}} <small>(Q5598)</small>]] || [https://github.com/kristbaum/usefulQueries/blob/main/templates/queries/painterPlacesMap.json painterPlacesMap.json]
 |-
 | 🔢 || Parts of the series {valueLabel} || {{P|P179}} || ''any value'' || Table || [[Q32136#P179|{{Label|Q32136}} <small>(Q32136)</small>]] || [https://github.com/kristbaum/usefulQueries/blob/main/templates/queries/seriesParts.json seriesParts.json]
 |-

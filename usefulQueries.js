@@ -127,11 +127,52 @@ LIMIT 1000`,
       title: "Timeline of buildings designed by {itemLabel}",
     },
     {
+      id: "artistPlacesMap",
+      example: "Q5598",
+      scope: "value",
+      propertyId: ["P106"],
+      valueId: ["Q1028181","Q1281618","Q11569986","Q15296811","Q329439","Q10862983","Q16947657","Q1925963","Q3391743","Q18435135","Q22669155"],
+      template: `#defaultView:Map
+SELECT DISTINCT ?place ?placeLabel ?coords ?layer WHERE {
+  # Birth place
+  {
+    wd:{itemId} wdt:P19 ?place.
+    ?place wdt:P625 ?coords.
+    BIND("Birth place" AS ?layer)
+  }
+  UNION
+  # Death place
+  {
+    wd:{itemId} wdt:P20 ?place.
+    ?place wdt:P625 ?coords.
+    BIND("Death place" AS ?layer)
+  }
+  UNION
+  # Work location
+  {
+    wd:{itemId} wdt:P937 ?place.
+    ?place wdt:P625 ?coords.
+    BIND("Work location" AS ?layer)
+  }
+  UNION
+  # Museums/institutions with the artist's works
+  {
+    ?artwork wdt:P170 wd:{itemId}.
+    ?artwork wdt:P195 ?place.
+    ?place wdt:P625 ?coords.
+    BIND("Museum/Collection" AS ?layer)
+  }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "[AUTO_LANGUAGE],mul,en". }
+}`,
+      emoji: "🗺️",
+      title: "Places related to {itemLabel}",
+    },
+    {
       id: "artistTimeline",
       example: "Q454172",
       scope: "value",
       propertyId: ["P106"],
-      valueId: ["Q1028181"],
+      valueId: ["Q1028181","Q1281618","Q11569986","Q15296811","Q329439","Q10862983","Q16947657","Q1925963","Q3391743","Q18435135","Q22669155"],
       template: `#defaultView:Timeline
 SELECT DISTINCT ?item ?itemLabel ?date ?year ?edgeLabel ?image WHERE {
   {
@@ -167,7 +208,7 @@ SELECT DISTINCT ?item ?itemLabel ?date ?year ?edgeLabel ?image WHERE {
       example: "Q454172",
       scope: "value",
       propertyId: ["P106"],
-      valueId: ["Q1028181"],
+      valueId: ["Q1028181","Q1281618","Q11569986","Q15296811","Q329439","Q10862983","Q16947657","Q1925963","Q3391743","Q18435135","Q22669155"],
       template: `#defaultView:Map
 SELECT DISTINCT ?work ?workLabel ?location ?locationLabel ?coordinates ?imageOfLocation ?image WHERE {
   ?work wdt:P170 wd:{itemId};
@@ -186,7 +227,7 @@ LIMIT 100`,
       example: "Q454172",
       scope: "value",
       propertyId: ["P106"],
-      valueId: ["Q1028181","Q1281618"],
+      valueId: ["Q1028181","Q1281618","Q11569986","Q15296811","Q329439","Q10862983","Q16947657","Q1925963","Q3391743","Q18435135","Q22669155"],
       template: `#defaultView:ImageGrid
 SELECT ?item ?itemLabel ?image WHERE {
   ?item wdt:P170 wd:{itemId}.
@@ -596,47 +637,6 @@ SELECT DISTINCT ?item ?itemLabel ?coordinates ?housenumber ?image WHERE {
 LIMIT 1000`,
       emoji: "📍",
       title: "Other objects on {valueLabel}",
-    },
-    {
-      id: "painterPlacesMap",
-      example: "Q5598",
-      scope: "value",
-      propertyId: ["P106"],
-      valueId: ["Q1028181"],
-      template: `#defaultView:Map
-SELECT DISTINCT ?place ?placeLabel ?coords ?layer WHERE {
-  # Birth place
-  {
-    wd:{itemId} wdt:P19 ?place.
-    ?place wdt:P625 ?coords.
-    BIND("Birth place" AS ?layer)
-  }
-  UNION
-  # Death place
-  {
-    wd:{itemId} wdt:P20 ?place.
-    ?place wdt:P625 ?coords.
-    BIND("Death place" AS ?layer)
-  }
-  UNION
-  # Work location
-  {
-    wd:{itemId} wdt:P937 ?place.
-    ?place wdt:P625 ?coords.
-    BIND("Work location" AS ?layer)
-  }
-  UNION
-  # Museums/institutions with painter's works
-  {
-    ?artwork wdt:P170 wd:{itemId}.
-    ?artwork wdt:P195 ?place.
-    ?place wdt:P625 ?coords.
-    BIND("Museum/Collection" AS ?layer)
-  }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "[AUTO_LANGUAGE],mul,en". }
-}`,
-      emoji: "🗺️",
-      title: "Places related to {itemLabel}",
     },
     {
       id: "positionTimeline",
