@@ -110,6 +110,61 @@ LIMIT 300`,
       title: "Events {valueLabel} took part in, over time",
     },
     {
+      id: "participantTravelMap",
+      example: "Q140068424",
+      scope: "value",
+      propertyId: ["P710"],
+      valueId: null,
+      template: `#defaultView:Map
+# Where this participant travelled: every event they are recorded at, on
+# a map, each joined by a line to the one they attended before it.
+# An event is placed by its own coordinates, else by its location's (P276),
+# and dated by point in time, else start time. Undated events are plotted
+# but get no line.
+# The previous event is found by pairing each event with itself and every
+# earlier one and keeping the latest: MAX over "date lon lat" strings.
+# (A FILTER inside an OPTIONAL that reads an outer variable is not applied
+# by QLever, hence the plain join; the self-pair keeps every event in.)
+# Coordinates are cut out of the WKT with a regex because WDQS v2 writes
+# POINT(...) and Blazegraph Point(...). Lines between two events at the
+# same place are dropped. The earliest 300 events are kept, so the path
+# never jumps to an event that is not on the map; on the heaviest
+# participant in the data (2,397 events) this takes about 10 s.
+SELECT ?event ?eventLabel ?date ?coord ?line WHERE {
+  {
+    SELECT ?event (SAMPLE(?eventCoord) AS ?coord) (MIN(?eventDate) AS ?date) (MAX(?beforeKey) AS ?previous) WHERE {
+      ?event wdt:P710 wd:{valueId}.
+      OPTIONAL { ?event wdt:P625 ?eventOwnCoord. }
+      OPTIONAL { ?event wdt:P276 ?eventPlace. ?eventPlace wdt:P625 ?eventPlaceCoord. }
+      BIND(COALESCE(?eventOwnCoord, ?eventPlaceCoord) AS ?eventCoord)
+      FILTER(BOUND(?eventCoord))
+      OPTIONAL { ?event wdt:P585 ?eventPointInTime. }
+      OPTIONAL { ?event wdt:P580 ?eventStartTime. }
+      BIND(COALESCE(?eventPointInTime, ?eventStartTime) AS ?eventDate)
+      ?before wdt:P710 wd:{valueId}.
+      OPTIONAL { ?before wdt:P625 ?beforeOwnCoord. }
+      OPTIONAL { ?before wdt:P276 ?beforePlace. ?beforePlace wdt:P625 ?beforePlaceCoord. }
+      BIND(COALESCE(?beforeOwnCoord, ?beforePlaceCoord) AS ?beforeCoord)
+      OPTIONAL { ?before wdt:P585 ?beforePointInTime. }
+      OPTIONAL { ?before wdt:P580 ?beforeStartTime. }
+      BIND(COALESCE(?beforePointInTime, ?beforeStartTime) AS ?beforeDate)
+      FILTER(?before = ?event || (BOUND(?beforeCoord) && ?beforeDate < ?eventDate))
+      BIND(IF(?before = ?event, "", CONCAT(STR(?beforeDate), " ", REPLACE(STR(?beforeCoord), "^[^(]*\\\\(|\\\\)$", ""))) AS ?beforeKey)
+    }
+    GROUP BY ?event
+    ORDER BY ?date
+    LIMIT 300
+  }
+  BIND(STRAFTER(?previous, " ") AS ?from)
+  BIND(REPLACE(STR(?coord), "^[^(]*\\\\(|\\\\)$", "") AS ?to)
+  BIND(IF(?from = "" || ?from = ?to, ?noLine, STRDT(CONCAT("LINESTRING(", ?from, ", ", ?to, ")"), geo:wktLiteral)) AS ?line)
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "[AUTO_LANGUAGE],mul,en". }
+}
+ORDER BY ?date`,
+      emoji: "🗺️",
+      title: "Where {valueLabel} went: events on a map, in date order",
+    },
+    {
       id: "seatingChain",
       example: "Q140068424",
       scope: "value",

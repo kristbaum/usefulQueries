@@ -30,6 +30,7 @@ this folder. Upload the minified file to your Wikidata user JS page.
 | `seatingChain` | a ceremony's `instance of` | the same seating as a graph, read along the table, with portraits |
 | `coParticipantGraph` | each `participant` statement | where else this guest met people, and whom |
 | `participantEvents` | each `participant` statement | the events this guest is recorded at, over time, grouped by the role they appeared in |
+| `participantTravelMap` | each `participant` statement | the same events on a map, joined by lines in date order: where the guest travelled from one ceremony to the next |
 
 ## How the seating is modelled
 
